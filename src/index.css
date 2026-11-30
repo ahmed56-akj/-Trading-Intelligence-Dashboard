@@ -193,6 +193,17 @@ a { color: inherit; text-decoration: none; }
 .normalized-legend span:first-child { color:var(--cyan); }
 .normalized-legend span:last-child { color:#b78cff; }
 .chart-note { color:var(--muted); font-size:10px; }
+.comparison-bars { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+.comparison-bar-row { min-height:150px; display:grid; grid-template-columns:1fr 120px 1fr; align-items:center; border:1px solid var(--border); border-radius:7px; background:var(--surface); padding:16px; }
+.comparison-bar-row > div { display:flex; flex-direction:column; }
+.comparison-bar-row > div:last-child { text-align:right; }
+.comparison-bar-row span { color:var(--muted); font-size:10px; }
+.comparison-bar-row strong { margin:5px 0 10px; font-size:13px; }
+.comparison-bar-row h3 { margin:0; color:var(--muted); text-align:center; font-size:10px; text-transform:uppercase; letter-spacing:.7px; }
+.comparison-bar-row i { height:5px; display:block; overflow:hidden; border-radius:4px; background:var(--surface-3); }
+.comparison-bar-row i b { height:100%; display:block; border-radius:4px; background:var(--cyan); }
+.comparison-bar-row:last-child i b { background:#b78cff; }
+.comparison-result { margin:14px 0 0; border-top:1px solid var(--border); padding-top:14px; color:var(--text); font-size:12px; text-align:center; }
 .bot-layout { display:grid; grid-template-columns:220px minmax(400px,1fr) 260px; height:650px; border:1px solid var(--border); border-radius:7px; overflow:hidden; background:var(--surface); }
 .bot-sidebar, .paper-panel { padding:16px; background:var(--surface-2); }
 .bot-sidebar { border-right:1px solid var(--border); }
@@ -317,6 +328,7 @@ a { color: inherit; text-decoration: none; }
   .timeframes { margin-top:8px; }
   .panel-heading { height:74px; }
   .comparison-cards { grid-template-columns:1fr; }
+  .comparison-bars { grid-template-columns:1fr; }
   .comparison-row { grid-template-columns:1fr 120px 1fr; }
   .compare-selectors { grid-template-columns:1fr 28px 1fr; }
   .chat-message { max-width:94%; }
