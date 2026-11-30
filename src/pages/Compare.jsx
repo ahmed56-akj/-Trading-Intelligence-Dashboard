@@ -6,6 +6,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton'
 import ErrorState from '../components/ErrorState'
 import PriceChart from '../components/PriceChart'
 import { formatCompact, formatNumber, formatPercent, formatPrice } from '../utils/format'
+import { analyzeWithGemini, isGeminiConfigured } from '../services/geminiApi'
 
 export default function Compare() {
   const { markets, loading: listLoading } = useMarkets()
@@ -20,6 +21,9 @@ export default function Compare() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [period, setPeriod] = useState(30)
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [aiResult, setAiResult] = useState(null)
 
   useEffect(() => {
     setParams({ a: coinA, b: coinB })
@@ -37,6 +41,32 @@ export default function Compare() {
       .finally(() => active && setLoading(false))
     return () => { active = false }
   }, [coinA, coinB, period, attempt])
+
+  async function runComparisonAnalysis() {
+    setAiLoading(true)
+    setAiError('')
+    setAiResult(null)
+    try {
+      const marketPayload = [dataA, dataB].filter(Boolean).map((coin) => ({
+        name: coin.name,
+        symbol: coin.symbol?.toUpperCase(),
+        current_price_usd: coin.market_data?.current_price?.usd,
+        change_24h_percent: coin.market_data?.price_change_percentage_24h,
+        change_7d_percent: coin.market_data?.price_change_percentage_7d,
+        change_30d_percent: coin.market_data?.price_change_percentage_30d,
+        market_cap_usd: coin.market_data?.market_cap?.usd,
+        volume_24h_usd: coin.market_data?.total_volume?.usd,
+        ath_usd: coin.market_data?.ath?.usd,
+        atl_usd: coin.market_data?.atl?.usd,
+      }))
+      const prompt = `Analyze this supplied cryptocurrency comparison data only. Do not invent values or use external live prices. Return JSON with exactly these fields: sentiment (bullish, bearish, or neutral), confidence (0-100), summary, strengths (array), risks (array), key_levels (array), short_term_outlook, comparison_reason. Data: ${JSON.stringify(marketPayload)}`
+      setAiResult(await analyzeWithGemini(prompt))
+    } catch (err) {
+      setAiError(err.message)
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   const comparison = useMemo(() => {
     const normalize = (prices) => prices.length ? prices.map(([time, price]) => ({ time, value: (price / prices[0][1]) * 100 })) : []
@@ -129,6 +159,33 @@ export default function Compare() {
               })()}
             </section>
           )}
+          <section className="ai-analysis-panel">
+            <div className="ai-panel-heading">
+              <div><span className="section-kicker">GEMINI MARKET ANALYSIS</span><h2>AI comparison brief</h2></div>
+              <button className="btn primary" type="button" onClick={runComparisonAnalysis} disabled={aiLoading || !dataA || !dataB || !isGeminiConfigured()}>
+                {aiLoading ? 'Analyzing...' : 'Run AI analysis'}
+              </button>
+            </div>
+            {!isGeminiConfigured() && <p className="ai-notice">Gemini is not configured. Set VITE_GEMINI_API_KEY and redeploy.</p>}
+            {aiError && <ErrorState message={aiError} retry={runComparisonAnalysis} />}
+            {aiResult && (
+              <div className="ai-result">
+                <div className="ai-result-top">
+                  <span className={`sentiment ${String(aiResult.sentiment || '').toLowerCase()}`}>{aiResult.sentiment || 'Neutral'}</span>
+                  {aiResult.confidence != null && <div className="confidence"><span>Confidence</span><strong>{Number(aiResult.confidence)}%</strong></div>}
+                </div>
+                <p className="ai-summary">{aiResult.summary || 'No summary returned.'}</p>
+                <div className="ai-result-grid">
+                  <article><h3>Strengths</h3><ul>{Array.isArray(aiResult.strengths) ? aiResult.strengths.map((item, index) => <li key={index}>{item}</li>) : <li>Not available</li>}</ul></article>
+                  <article><h3>Risk considerations</h3><ul>{Array.isArray(aiResult.risks) ? aiResult.risks.map((item, index) => <li key={index}>{item}</li>) : <li>Not available</li>}</ul></article>
+                  <article><h3>Key levels</h3><ul>{Array.isArray(aiResult.key_levels) ? aiResult.key_levels.map((item, index) => <li key={index}>{item}</li>) : <li>Not available</li>}</ul></article>
+                  <article><h3>Short-term outlook</h3><p>{aiResult.short_term_outlook || 'Not available'}</p></article>
+                </div>
+                {aiResult.comparison_reason && <p className="ai-disclaimer"><strong>Comparison:</strong> {aiResult.comparison_reason}</p>}
+                <p className="ai-disclaimer">Based on supplied market data only. This is informational analysis, not guaranteed financial advice.</p>
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

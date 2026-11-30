@@ -48,4 +48,6 @@ vercel
 vercel --prod
 ```
 
-No API key is required for the public CoinGecko endpoints used by the application. If a future API key is added, configure it in Vercel Project Settings under Environment Variables and access it through `import.meta.env`. Frontend environment variables remain visible to users.
+No API key is required for the public CoinGecko endpoints used by the application. For Gemini, copy `.env.example` to `.env`, set `VITE_GEMINI_API_KEY`, and optionally set `VITE_GEMINI_MODEL`. On Vercel, add the variables in Project Settings under Environment Variables.
+
+Frontend environment variables are visible to users. Do not commit `.env`; it is excluded by `.gitignore`. Because browser-side Gemini keys can be extracted, rotate keys that have been shared publicly and prefer a server-side proxy for production.

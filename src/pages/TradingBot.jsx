@@ -4,6 +4,7 @@ import { useMarkets } from '../hooks/useMarkets'
 import { useApp } from '../context/AppContext'
 import { getChart } from '../services/cryptoApi'
 import { formatCompact, formatPercent, formatPrice } from '../utils/format'
+import { analyzeWithGemini, isGeminiConfigured } from '../services/geminiApi'
 
 export default function TradingBot() {
   const { markets, loading } = useMarkets()
@@ -73,7 +74,26 @@ export default function TradingBot() {
     if (!text) return
     setMessages((items) => [...items, { role: 'user', text }])
     setInput('')
-    const response = await analyze(text)
+    let response = await analyze(text)
+    const coin = findCoin(text)
+    if (isGeminiConfigured() && (/analy|insight|outlook|sentiment|risk|buy|sell|trend/.test(text.toLowerCase())) && coin) {
+      try {
+        const payload = {
+          name: coin.name,
+          symbol: coin.symbol?.toUpperCase(),
+          current_price_usd: coin.current_price,
+          change_24h_percent: coin.price_change_percentage_24h,
+          market_cap_usd: coin.market_cap,
+          volume_24h_usd: coin.total_volume,
+          high_24h_usd: coin.high_24h,
+          low_24h_usd: coin.low_24h,
+        }
+        const ai = await analyzeWithGemini(`Provide a concise crypto trading analysis of this supplied data only. Return JSON with sentiment, confidence, summary, strengths, risks, key_levels, short_term_outlook, comparison_reason. Data: ${JSON.stringify(payload)}`)
+        response = `${ai.summary || 'Gemini analysis completed.'}\n\nSentiment: ${ai.sentiment || 'neutral'}\nConfidence: ${ai.confidence ?? 'Not provided'}%\nRisks: ${Array.isArray(ai.risks) ? ai.risks.join('; ') : 'Not provided'}\nShort-term outlook: ${ai.short_term_outlook || 'Not provided'}\n\nThis is informational analysis, not a trade instruction.`
+      } catch (err) {
+        response = `${response}\n\nAI insight unavailable: ${err.message}`
+      }
+    }
     setMessages((items) => [...items, { role: 'bot', text: response }])
   }
 
