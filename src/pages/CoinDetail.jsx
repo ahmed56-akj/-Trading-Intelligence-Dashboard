@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, Link } from 'react-router-dom'
+import { ExternalLink, Star, GitCompareArrows, Bot } from 'lucide-react'
+import PriceChart from '../components/PriceChart'
+import LoadingSkeleton from '../components/LoadingSkeleton'
+import ErrorState from '../components/ErrorState'
+import { getChart, getCoin } from '../services/cryptoApi'
+import { getProjectInfo } from '../data/projectData'
+import { useApp } from '../context/AppContext'
+import { formatCompact, formatNumber, formatPercent, formatPrice } from '../utils/format'
+
+export default function CoinDetail() {
+  const { coinId } = useParams()
+  const navigate = useNavigate()
+  const { watchlist, toggleWatchlist } = useApp()
+  const [coin, setCoin] = useState(null)
+  const [chart, setChart] = useState([])
+  const [days, setDays] = useState(7)
+  const [loading, setLoading] = useState(true)
+  const [chartLoading, setChartLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    setLoading(true); setError('')
+    getCoin(coinId).then(setCoin).catch((err) => setError(err.message)).finally(() => setLoading(false))
+  }, [coinId, attempt])
+
+  useEffect(() => {
+    setChartLoading(true)
+    getChart(coinId, days).then((data) => setChart(data.prices || [])).catch(() => setChart([])).finally(() => setChartLoading(false))
+  }, [coinId, days])
+
+  if (loading) return <div className="page"><LoadingSkeleton chart rows={6} /></div>
+  if (error) return <div className="page"><ErrorState message={error} retry={() => setAttempt((x) => x + 1)} /></div>
+  if (!coin) return <div className="page"><div className="empty-state">Coin not found.</div></div>
+
+  const market = coin.market_data || {}
+  const info = getProjectInfo(coin.id)
+  const data = [
+    ['Market Cap', formatCompact(market.market_cap?.usd)],
+    ['24h Volume', formatCompact(market.total_volume?.usd)],
+    ['Circulating Supply', market.circulating_supply == null ? 'Data unavailable' : `${formatNumber(market.circulating_supply)} ${coin.symbol?.toUpperCase()}`],
+    ['Total Supply', market.total_supply == null ? 'Data unavailable' : `${formatNumber(market.total_supply)} ${coin.symbol?.toUpperCase()}`],
+    ['Max Supply', market.max_supply == null ? 'Data unavailable' : `${formatNumber(market.max_supply)} ${coin.symbol?.toUpperCase()}`],
+    ['All-Time High', formatPrice(market.ath?.usd)],
+    ['All-Time Low', formatPrice(market.atl?.usd)],
+  ]
+  const movement = market.price_change_percentage_24h
+
+  return (
+    <div className="page coin-detail">
+      <div className="coin-header">
+        <div className="coin-title"><img src={coin.image?.large} alt="" /><div><small>#{coin.market_cap_rank ?? '—'} · {coin.symbol?.toUpperCase()}</small><h1>{coin.name}</h1></div></div>
+        <div className="coin-actions">
+          <button className={watchlist.includes(coin.id) ? 'btn secondary active-watch' : 'btn secondary'} type="button" onClick={() => toggleWatchlist(coin.id)}><Star size={16} fill={watchlist.includes(coin.id) ? 'currentColor' : 'none'} /> {watchlist.includes(coin.id) ? 'In Watchlist' : 'Add to Watchlist'}</button>
+          <button className="btn secondary" type="button" onClick={() => navigate(`/compare?a=${coin.id}&b=bitcoin`)}><GitCompareArrows size={16} /> Compare with BTC</button>
+          <Link className="btn primary" to="/bot"><Bot size={16} /> Open Trading Bot</Link>
+        </div>
+      </div>
+      <div className="coin-price-line"><strong>{formatPrice(market.current_price?.usd)}</strong><span className={Number(movement) >= 0 ? 'positive' : 'negative'}>{formatPercent(movement)} 24h</span></div>
+
+      <div className="detail-grid">
+        <section className="chart-panel">
+          <div className="panel-heading"><div><span>Historical performance</span><strong>{formatPrice(market.current_price?.usd)}</strong></div><div className="timeframes">{[[1,'1D'],[7,'7D'],[30,'30D'],[90,'90D'],[365,'1Y']].map(([value,label]) => <button type="button" className={days === value ? 'active' : ''} onClick={() => setDays(value)} key={value}>{label}</button>)}</div></div>
+          <PriceChart data={chart} loading={chartLoading} />
+        </section>
+        <aside className="market-data-panel"><h3>Market data</h3>{data.map(([label, value]) => <div className="data-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}</aside>
+      </div>
+
+      <section className="project-section">
+        <div><span className="section-kicker">ABOUT PROJECT</span><h2>{coin.name}</h2><p>{info.description}</p></div>
+        <div className="project-facts">{[
+          ['Founder / Leadership', info.founder],
+          ['Project type', info.projectType],
+          ['Blockchain', info.blockchain],
+          ['Category', info.category],
+        ].map(([label, value]) => <div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+      </section>
+      {info.officialWebsite && <a className="official-link" href={info.officialWebsite} target="_blank" rel="noreferrer">Official website <ExternalLink size={15} /></a>}
+    </div>
+  )
+}
